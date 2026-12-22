@@ -1,5 +1,5 @@
-const cacheName = 'hifu-offline-v10';
-const assets = ['index.html', 'head.js', 'app.webmanifest', 'icon.png', 'female-photo.jpg', 'shots.xlsx'].map(path => new URL(path, self.registration.scope).href);
+const cacheName = 'hifu-offline-v11';
+const assets = ['index.html', 'head.js', 'app.webmanifest', 'icon.png', 'female-clay.jpg', 'shots.xlsx'].map(path => new URL(path, self.registration.scope).href);
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets.map(url => new Request(url, {cache: "reload"})))).then(() => self.skipWaiting()));
 });

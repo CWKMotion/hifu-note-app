@@ -22,18 +22,59 @@ function bump(t,y){
     +4*g(0,259,15,7)+4*g(33,132,16,15)+4*g(-33,132,16,15)
     -5*g(32,108,15,8)-5*g(-32,108,15,8);
 }
+// Each row registers one model latitude to the approved front, turned and lifted views.
+// Columns: latitude, front y/radius, side midline x/y, lifted midline x/y (panel pixels).
+const landmarks=[
+ [18,18,1,310,18,323,30],[24,43,90,290,42,312,48],[38,94,143,268,88,284,86],
+ [58,154,177,237,151,257,124],[85,207,190,211,204,230,171],
+ [95,234,193,205,235,217,188],[109,293,194,196,295,214,220],
+ [128,355,191,174,354,199,270],[143,416,177,161,416,196,317],
+ [168,487,163,159,489,202,395],[181,531,145,171,530,215,439],
+ [198,581,123,164,574,219,492],[210,605,123,177,598,230,519],
+ [216,622,129,201,620,251,555],[234,675,132,215,670,265,621],
+ [266,767,158,231,763,272,745]
+];
+const poses=[{yaw:0,pitch:0},{yaw:40,pitch:0},{yaw:30,pitch:22}];
+const scale=278/819;
+function rowAt(y){
+ let i=landmarks.findIndex(row=>row[0]>=y);
+ if(i<1)i=i<0?landmarks.length-1:1;
+ const a=landmarks[i-1],b=landmarks[i],f=clamp((y-a[0])/(b[0]-a[0]),0,1);
+ return a.map((v,k)=>v+f*(b[k]-v));
+}
+function rawProjection(t,y,horizontal,vertical){
+ const [,w,offset]=ringAt(y),a=t*rad,v=horizontal*rad,h=vertical*rad;
+ const x=w*Math.sin(a),z=w*Math.cos(a)+offset+bump(t,y);
+ const d=x*Math.sin(v)+z*Math.cos(v);
+ return [150+x*Math.cos(v)-z*Math.sin(v),142+(y-142)*Math.cos(h)-d*Math.sin(h),(y-142)*Math.sin(h)+d*Math.cos(h)];
+}
+function sourcePixel(t,y,k){
+ const row=rowAt(y),a=t*rad,pose=poses[k],v=pose.yaw*rad,h=pose.pitch*rad;
+ if(k===0)return [330+row[2]*Math.sin(a),row[1]];
+ const lateral=row[2]*Math.sin(a);
+ const dz=ringAt(y)[1]*(Math.cos(a)-1)+bump(t,y)-bump(0,y);
+ return [row[1+k*2]+lateral*Math.cos(v)-dz*3*Math.sin(v),
+         row[2+k*2]-(lateral*Math.sin(v)+dz*3*Math.cos(v))*Math.sin(h)];
+}
+function referenceView(){
+ const v=Math.abs(yaw);
+ let best=0,distance=Infinity;
+ for(let k=0;k<poses.length;k++){
+   const d=Math.hypot(v-poses[k].yaw,pitch-poses[k].pitch);
+   if(d<distance){best=k;distance=d}
+ }
+ return {index:best,distance};
+}
 function project(t,y){
-  const [,w,offset]=ringAt(y),a=t*rad,v=yaw*rad;
-  const x=w*Math.sin(a),z=w*Math.cos(a)+offset+bump(t,y);
-  const depth=x*Math.sin(v)+z*Math.cos(v),h=pitch*rad,dy=y-142;
-  const xyz=[150+x*Math.cos(v)-z*Math.sin(v),142+dy*Math.cos(h)-depth*Math.sin(h),dy*Math.sin(h)+depth*Math.cos(h)];
-  const blend=clamp(1-Math.hypot(yaw,pitch)/20,0,1);
-  if(blend){
-    const [u,vv]=portraitPixels(t,y);
-    xyz[0]+=(65+(u-32)*photoScale-(150+x))*blend;
-    xyz[1]+=((vv-16)*photoScale-y)*blend;
-  }
-  return xyz;
+ const xyz=rawProjection(t,y,yaw,pitch),sign=yaw<0?-1:1;
+ let dx=0,dy=0,ws=0;
+ for(let k=0;k<poses.length;k++){
+   const pose=poses[k],dist=Math.hypot(Math.abs(yaw)-pose.yaw,pitch-pose.pitch);
+   const w=1/Math.max(.001,dist*dist),p=sourcePixel(t*sign,y,k);
+   const ref=rawProjection(t,y,pose.yaw*sign,pose.pitch);
+   dx+=w*(150+sign*(p[0]-320)*scale-ref[0]);dy+=w*(p[1]*scale-ref[1]);ws+=w;
+ }
+ return [xyz[0]+dx/ws,xyz[1]+dy/ws,xyz[2]];
 }
 function surfacePoint(p){
   const [x,y,t]=p;
@@ -44,97 +85,83 @@ function svgNode(tag,attrs,parent){
   for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
   parent.append(el);return el;
 }
-// Register the frontal portrait to the existing surface landmarks. Texture coordinates
-// stay in model space so treatment outlines and features turn together.
 const portrait=new Image();
-// Source landmarks measured on the photograph normalized to a 180 × 270 frame.
-const portraitBands=[[18,22,92,18],[24,32,95,34],[38,45,97,46],[58,64,99,47],[85,98,101,44],[95,111,101,44],[109,123,101,43],[128,143,102,43],[143,158,103,42],[168,177,103,40],[181,188,103,36],[198,200,102,29],[210,206,101,19],[216,210,98,18],[234,219,94,23],[266,241,93,27]];
-const photoScale=278/228;
-function portraitPixels(t,y){
- let i=portraitBands.findIndex(r=>r[0]>=y);if(i<1)i=i<0?portraitBands.length-1:1;
- const a=portraitBands[i-1],b=portraitBands[i],f=clamp((y-a[0])/(b[0]-a[0]),0,1);
- const center=a[2]+f*(b[2]-a[2]),width=a[3]+f*(b[3]-a[3]),v=a[1]+f*(b[1]-a[1]);
- return [center+width*Math.sin(t*rad),v];
+let texture=null;
+portrait.onload=()=>{
+ const c=document.createElement('canvas');c.width=portrait.width;c.height=portrait.height;
+ const ctx=c.getContext('2d');ctx.drawImage(portrait,0,0);
+ texture=ctx.getImageData(0,0,c.width,c.height).data;paintHead();drawRegions();
+};
+portrait.src='female-clay.jpg';
+function paintTriangle(frame,depth,screen,uv){
+ const [a,b,c]=screen,[p,q,r]=uv;
+ const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1],det=ux*vy-uy*vx;
+ if(det<.002)return;
+ const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0])*2)),x1=Math.min(599,Math.ceil(Math.max(a[0],b[0],c[0])*2));
+ const y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1])*2)),y1=Math.min(555,Math.ceil(Math.max(a[1],b[1],c[1])*2));
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const xx=(x+.5)/2-a[0],yy=(y+.5)/2-a[1];
+   const u=(xx*vy-yy*vx)/det,v=(ux*yy-uy*xx)/det;
+   if(u<0||v<0||u+v>1)continue;
+   const n=y*600+x,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
+   if(z<depth[n])continue;depth[n]=z;
+   const tx=clamp(Math.round(p[0]+u*(q[0]-p[0])+v*(r[0]-p[0])),0,1919);
+   const ty=clamp(Math.round(p[1]+u*(q[1]-p[1])+v*(r[1]-p[1])),0,818);
+   const src=(ty*1920+tx)*4,i=n*4;
+   frame[i]=texture[src];frame[i+1]=texture[src+1];frame[i+2]=texture[src+2];frame[i+3]=255;
+ }
 }
-function portraitUV(t,y){
- const [u,v]=portraitPixels(t,y);
- return [u*portrait.width/180,v*portrait.height/270];
+// Extend the surface motion over the whole reference panel to retain the natural
+// scalp, jaw silhouette and neck edges between the three registered poses.
+function paintPanel(frame,depth,k,mirror){
+ const controls=[];
+ for(let y=18;y<=266;y+=16)for(let a=-72;a<=72;a+=18){
+   const t=(poses[k].yaw+a)*mirror,uv=sourcePixel(t*mirror,y,k),p=project(t,y);
+   const x=150+mirror*(uv[0]-320)*scale,sy=uv[1]*scale;
+   controls.push([x,sy,p[0]-x,p[1]-sy]);
+ }
+ function sample(u,v){
+   const x=150+mirror*(u-320)*scale,y=v*scale;
+   let sx=0,sy=0,sw=0;
+   for(const [cx,cy,dx,dy] of controls){
+     const d=(x-cx)**2+(y-cy)**2+10,w=1/(d*d);
+     sx+=w*dx;sy+=w*dy;sw+=w;
+   }
+   return {p:[x+sx/sw,y+sy/sw,0],uv:[u+k*640,v]};
+ }
+ let prev=[];
+ for(let j=0;j<=48;j++){
+   const row=[];
+   for(let i=0;i<=36;i++)row.push(sample((mirror>0?i:36-i)*639/36,j*818/48));
+   if(j)for(let i=0;i<36;i++){
+     const a=prev[i],b=prev[i+1],c=row[i+1],d=row[i];
+     paintTriangle(frame.data,depth,[a.p,b.p,c.p],[a.uv,b.uv,c.uv]);
+     paintTriangle(frame.data,depth,[a.p,c.p,d.p],[a.uv,c.uv,d.uv]);
+   }
+   prev=row;
+ }
 }
-function texturedTriangle(ctx,screen,uv){
- const [[a,b],[c,d],[e,f]]=uv,[[x,y],[x1,y1],[x2,y2]]=screen;
- const det=(c-a)*(f-b)-(e-a)*(d-b);if(Math.abs(det)<.001)return;
- const A=((x1-x)*(f-b)-(x2-x)*(d-b))/det,B=((y1-y)*(f-b)-(y2-y)*(d-b))/det;
- const C=((x2-x)*(c-a)-(x1-x)*(e-a))/det,D=((y2-y)*(c-a)-(y1-y)*(e-a))/det;
- const cx=(x+x1+x2)/3,cy=(y+y1+y2)/3;
- ctx.save();ctx.beginPath();screen.forEach(([sx,sy],i)=>{
-   const d=Math.hypot(sx-cx,sy-cy)||1,px=sx+.55*(sx-cx)/d,py=sy+.55*(sy-cy)/d;
-   if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);
- });ctx.closePath();ctx.clip();
- ctx.transform(A,B,C,D,x-A*a-C*b,y-B*a-D*b);ctx.drawImage(portrait,0,0);ctx.restore();
-}
-portrait.onload=()=>paintHead();portrait.src='female-photo.jpg';
 function paintHead(){
-  const c=document.getElementById('headCanvas'),ctx=c.getContext('2d');
-  ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,300,278);
-  const faces=[];
-  for(let y=18;y<266;y+=4){
-    for(let t=-180;t<180;t+=6){
-      if(Math.cos((t+3-yaw)*rad)<-.22)continue;
-      const p=project(t,y),q=project(t+6,y),r=project(t,y+4),s=project(t+6,y+4);
-      const u=q.map((v,i)=>v-p[i]),v=r.map((n,i)=>n-p[i]);
-      const nx=u[1]*v[2]-u[2]*v[1],ny=u[2]*v[0]-u[0]*v[2],nz=u[0]*v[1]-u[1]*v[0];
-      const light=clamp((-.42*nx-.32*ny+.8*nz)/(Math.hypot(nx,ny,nz)||1),-.8,1);
-      const cheek=Math.exp(-(((Math.abs(t)-37)/22)**2+((y-135)/17)**2));
-      const underChin=Math.exp(-(((y-217)/8)**2+(t/63)**2));
-      const hairline=48+7*Math.sin(Math.abs(t)*rad)**2+65*clamp((Math.abs(t)-48)/43,0,1);
-      const hair=y+2<hairline;
-      const color=hair?'hsl(25 19% '+(18+8*light+1.5*Math.sin(t*1.3))+ '%)':
-        'hsl('+(24-7*cheek)+' '+(38+5*cheek)+'% '+(62+19*light-7*underChin)+'%)';
-      faces.push({t,y,points:[p,q,s,r],z:(p[2]+s[2])/2,color});
-    }
-  }
-  faces.sort((a,b)=>a.z-b.z);
-  pickFaces=faces;
-  const front=yaw===0&&pitch===0;
-  document.getElementById('photoFront').style.display=front?'':'none';
-  c.style.visibility=front?'hidden':'visible';
-  if(front)return;
-  for(const f of faces){ctx.beginPath();f.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=ctx.strokeStyle=f.color;ctx.lineWidth=.65;ctx.fill();ctx.stroke()}
-  if(portrait.complete&&portrait.naturalWidth){
-    for(const {t,y,points:[a,b,c,d]} of faces){
-      if(Math.abs(t+3)>90)continue;
-      const uv=[portraitUV(t,y),portraitUV(t+6,y),portraitUV(t+6,y+4),portraitUV(t,y+4)];
-      texturedTriangle(ctx,[a,b,c],[uv[0],uv[1],uv[2]]);
-      texturedTriangle(ctx,[a,c,d],[uv[0],uv[2],uv[3]]);
-    }
-    return;
-  }
-  function stroke(coords,color,width){ctx.beginPath();let start=true;for(const [t,y] of coords){if(Math.abs(t-yaw)>85){start=true;continue}const [x,sy]=project(t,y);if(start)ctx.moveTo(x,sy);else ctx.lineTo(x,sy);start=false}ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.stroke()}
-  function fill(coords,color){
-    if(coords.some(([t])=>Math.abs(t-yaw)>88))return;
-    ctx.beginPath();coords.forEach(([t,h],i)=>{const [x,y]=project(t,h);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});
-    ctx.closePath();ctx.fillStyle=color;ctx.fill();
-  }
-  function oval(t,y,w,h,color){
-    fill(Array.from({length:24},(_,i)=>[t+w*Math.cos(i*Math.PI/12),y+h*Math.sin(i*Math.PI/12)]),color);
-  }
-  for(const sign of [-1,1]){
-    const feature=pts=>pts.map(([t,y])=>[sign*t,y]);
-    const eye=feature([[15,110],[22,107.5],[32,106],[42,107],[48,109],[41,111],[32,112],[23,111.8]]);
-    fill(eye,'#e3d7c9');oval(sign*31,109.1,4.3,2.8,'#5d483b');
-    oval(sign*31,109.2,2,1.9,'#312c28');oval(sign*30,108.3,.85,.7,'#eee7d7');
-    stroke(eye.slice(0,5),'#715449',1.05);
-    stroke(feature([[17,105],[25,102.5],[34,102],[44,104]]),'#b18f79',.8);
-    fill(feature([[13,97],[23,94],[34,92.8],[45,94],[51,97],[42,95.8],[33,95.4],[21,97.4],[14,99]]),'#715849');
-    oval(sign*9,143,4.1,1.45,'#836452');
-    stroke(feature([[13,139],[15,141],[13,144],[10,145]]),'#ac8670',.9);
-    stroke(feature([[80,115],[85,112],[89,117],[89,130],[85,138],[81,140]]),'#ae896f',1.25);
-    stroke(feature([[82,121],[85,119],[86,125],[82,132]]),'#ae8975',1);
-  }
-  fill([[-21,168],[-13,166],[-6,163.8],[0,165],[6,163.8],[13,166],[21,168],[8,168],[0,169],[-8,168]],'#b17e70');
-  fill([[-21,168],[-8,168],[0,169],[8,168],[21,168],[12,171.8],[5,173.4],[-4,173.4],[-12,172]],'#c08e7e');
-  stroke([[-18,168],[-8,167.8],[0,168.7],[8,167.8],[18,168]],'#976e61',.65);
-  stroke([[-10,181],[-4,182],[4,182],[10,181]],'rgba(147,99,78,.38)',.8);
+ const c=document.getElementById('headCanvas'),ctx=c.getContext('2d');
+ const view=referenceView(),k=view.index,mirror=yaw<0?-1:1;
+ const exact=view.distance<.001,frame=!exact&&texture?ctx.createImageData(600,556):null;
+ const depth=frame?new Float32Array(600*556).fill(-Infinity):null;
+ pickFaces=[];
+ const vertices=new Map();
+ function vertex(t,y){const key=t+','+y;if(!vertices.has(key)){
+   vertices.set(key,project(t,y));
+ }return vertices.get(key)}
+ for(let y=18;y<266;y+=4)for(let t=-180;t<180;t+=6){
+   if(Math.cos((t+3-yaw)*rad)<-.22)continue;
+   const a=vertex(t,y),b=vertex(t+6,y),c=vertex(t+6,y+4),d=vertex(t,y+4);
+   pickFaces.push({t,y,points:[a,b,c,d]});
+ }
+ ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,600,556);
+ if(frame){paintPanel(frame,depth,k,mirror);ctx.putImageData(frame,0,0)}
+ else if(texture&&exact){
+   ctx.setTransform(mirror*2,0,0,2,300,0);
+   ctx.drawImage(portrait,k*640,0,640,819,-320*scale,0,640*scale,278);
+ }
 }
 function hitSurface(x,y){
   // Interpolate model coordinates on the frontmost projected mesh triangle.
