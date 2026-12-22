@@ -1,4 +1,4 @@
-const cacheName = 'hifu-offline-v6';
+const cacheName = 'hifu-offline-v7';
 const assets = ['index.html', 'head.js', 'app.webmanifest', 'icon.png'].map(path => new URL(path, self.registration.scope).href);
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)).then(() => self.skipWaiting()));

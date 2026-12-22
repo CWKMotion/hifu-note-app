@@ -107,7 +107,9 @@ function hitSurface(x,y){
 }
 function drawRegions(){
   const layer=document.getElementById('shapes');layer.replaceChildren();
+  document.getElementById('map').setAttribute('viewBox','0 0 300 278');
   const tags=[];
+  const thickness=(side,id)=>measured(side,id).map(r=>r.name+' '+r.value+' mm');
   for(const a of state.areas){
     let poly=a.points.map(surfacePoint);
     for(const [limit,direction] of [[yaw-89,1],[yaw+89,-1]]){
@@ -123,19 +125,22 @@ function drawRegions(){
     shape.onclick=()=>{if(!drawing)choose(a.side,a.id)};
     const rows=state.logs.filter(r=>r.area===a.id),depths=new Map();
     for(const r of rows){const d=Number(r.depth);depths.set(d,(depths.get(d)||0)+r.shots)}
-    if(!rows.length)continue;
+    const layers=thickness(a.side,a.id);
+    if(!rows.length&&!layers.length)continue;
     const anchor=xy.reduce(([x,y],p)=>[x+p[0]/xy.length,y+p[1]/xy.length],[0,0]);
-    tags.push({a,anchor,lines:[a.name+' · '+sum(rows)+' 發',...Array.from(depths,([d,n])=>d+' mm · '+n+' 發')]});
+    tags.push({a,anchor,lines:[rows.length?a.name+' · '+sum(rows)+' 發':a.name,...layers,...Array.from(depths,([d,n])=>d+' mm · '+n+' 發')]});
   }
   for(const side of ['左','右']){
+    const unassigned=thickness(side,'');
+    if(unassigned.length)tags.push({a:{side,id:''},anchor:null,lines:['未分區',...unassigned]});
     let top=31;const right=side==='左',x=right?225:5;
-    for(const tag of tags.filter(tag=>tag.a.side===side).sort((a,b)=>a.anchor[1]-b.anchor[1])){
-      const y=Math.max(top,Math.min(tag.anchor[1],244-tag.lines.length*10));
+    for(const tag of tags.filter(tag=>tag.a.side===side).sort((a,b)=>(a.anchor?.[1]??250)-(b.anchor?.[1]??250))){
+      const y=Math.max(top,Math.min(tag.anchor?.[1]??250,244-tag.lines.length*10));
       const h=tag.lines.length*10+6;top=y+h+4;
-      svgNode('line',{x1:tag.anchor[0],y1:tag.anchor[1],x2:right?x:x+69,y2:y+6,stroke:'#668b80','stroke-width':.8,'pointer-events':'none'},layer);
+      if(tag.anchor)svgNode('line',{x1:tag.anchor[0],y1:tag.anchor[1],x2:right?x:x+69,y2:y+6,stroke:'#668b80','stroke-width':.8,'pointer-events':'none'},layer);
       const group=svgNode('g',{},layer);
       svgNode('rect',{x,y,width:72,height:h,rx:4,fill:'#fff',stroke:'#b4c9be'},group);
-      tag.lines.forEach((line,i)=>{let label=svgNode('text',{x:x+3,y:y+10+i*10,'font-size':8.4,fill:'#234c42'},group);label.textContent=line;if(line.length>14){label.setAttribute('textLength',66);label.setAttribute('lengthAdjust','spacingAndGlyphs')}});
+      tag.lines.forEach((line,i)=>{let label=svgNode('text',{x:x+3,y:y+10+i*10,'font-size':8.4,fill:'#234c42'},group);label.textContent=line;if(label.getComputedTextLength()>66){label.setAttribute('textLength',66);label.setAttribute('lengthAdjust','spacingAndGlyphs')}});
       group.onclick=()=>{if(!drawing)choose(side,tag.a.id)};
     }
     if(top>Number(document.getElementById('map').viewBox.baseVal.height))document.getElementById('map').setAttribute('viewBox','0 0 300 '+Math.ceil(top));

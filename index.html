@@ -5,8 +5,8 @@
 </style><main><header><div><small>療程紀錄</small><h1>音波速記</h1></div><b id="total"></b></header><div id="progress"><b id="stepTitle" aria-live="polite"></b><progress id="meter" max="5"></progress></div><div class="grid"><article id="regionPage"><h2>施作範圍</h2><div class="row" id="sides"></div>
 <label>左右轉頭 <input id="angle" type="range" min="-75" max="75" value="0" aria-label="轉頭角度"></label><label>低頭 ← 上下角度 → 抬頭<input id="tilt" type="range" min="-30" max="40" value="0"></label><button type="button" id="front">回正面</button>
 <svg id="map" style="height:auto" viewBox="0 0 300 278" aria-label="可旋轉的頭部、下巴及喉結以上頸部"><foreignObject x="0" y="0" width="300" height="278" pointer-events="none"><canvas id="headCanvas" width="600" height="556" style="width:300px;height:278px"></canvas></foreignObject><g fill="#506b60" font-size="13"><text x="4" y="22">病人右側</text><text x="239" y="22">病人左側</text></g><g id="shapes"></g><polyline id="preview" fill="#dc962944" stroke="#a56712" stroke-width="3" pointer-events="none"/></svg>
-<div class="row" id="areas"></div><div class="row" id="actions"></div><div id="drawbar" hidden><label>區名<input id="areaName"></label><div class="row"><button id="accept">確認範圍</button><button id="cancel">取消</button></div></div></article>
-<div><article id="inputPage"><div id="compare"></div><h2 id="current"></h2><details id="tissuePanel"><summary id="tissueTitle">超音波組織厚度（mm）</summary><div class="fields" id="tissueFields"></div><button type="button" id="addLayer">＋ 自訂組織層</button></details><form id="entry" novalidate><div class="fields"><label>施打深度（mm）<input id="depth" type="number" min="0.000001" step="any" required></label><label>模式<select id="mode"><option>線性</option><option>點狀</option></select></label><label>能量<input id="energy" type="number" min="0" step="any" required></label><label>機器能量單位<input id="unit" maxlength="16" required></label><label>本組實打發數<input id="shots" type="number" min="1" step="1" required></label></div><button id="submitGroup" class="primary full">存這一組</button></form></article><article id="recordPage"><h2>本側明細</h2><div id="records"></div></article></div></div><article id="summaryPage"><details id="report"><summary>療程摘要</summary><textarea id="summaryText" readonly></textarea><button id="copy">複製摘要</button></details></article><nav id="navigation"><button id="back">上一步</button><button class="primary" id="next"></button></nav><div id="again" class="row"><button id="same">同區再記一組</button><button id="change">換區／換邊</button></div><button id="reset">開始新的一次</button><p id="offlineState" role="status"></p><div id="notice" role="status"></div>
+<div id="mapHome"></div><div class="row" id="areas"></div><div class="row" id="actions"></div><div id="drawbar" hidden><label>區名<input id="areaName"></label><div class="row"><button id="accept">確認範圍</button><button id="cancel">取消</button></div></div></article>
+<div><article id="inputPage"><div id="compare"></div><h2 id="current"></h2><div id="measurementMap"></div><details id="tissuePanel"><summary id="tissueTitle">超音波組織厚度（mm）</summary><div class="fields" id="tissueFields"></div><button type="button" id="addLayer">＋ 自訂組織層</button></details><form id="entry" novalidate><div class="fields"><label>施打深度（mm）<input id="depth" type="number" min="0.000001" step="any" required></label><label>模式<select id="mode"><option>線性</option><option>點狀</option></select></label><label>能量<input id="energy" type="number" min="0" step="any" required></label><label>機器能量單位<input id="unit" maxlength="16" required></label><label>本組實打發數<input id="shots" type="number" min="1" step="1" required></label></div><button id="submitGroup" class="primary full">存這一組</button></form></article><article id="recordPage"><h2>本側明細</h2><div id="records"></div></article></div></div><article id="summaryPage"><details id="report"><summary>療程摘要</summary><textarea id="summaryText" readonly></textarea><button id="copy">複製摘要</button></details></article><nav id="navigation"><button id="back">上一步</button><button class="primary" id="next"></button></nav><div id="again" class="row"><button id="same">同區再記一組</button><button id="change">換區／換邊</button></div><button id="reset">開始新的一次</button><p id="offlineState" role="status"></p><div id="notice" role="status"></div>
 <dialog id="editor"><form id="editForm"><h2>修正紀錄</h2><div id="editFields"></div><div class="row"><button class="primary">儲存修正</button><button type="button" id="closeEdit">取消</button></div></form></dialog></main><script src="head.js"></script><script>
 const $=id=>document.getElementById(id),key='hifu-session-v1',other=s=>s==='左'?'右':'左',uid=()=>crypto.randomUUID?.()||String(Date.now())+Math.random(),blank=()=>({side:'左',selected:{左:'',右:''},areas:[],logs:[],unit:'',draft:{depth:'',energy:'',mode:'線性',shots:''}});
 let state=blank(),drawing=null,points=[],pointer=null,editing=null;
@@ -34,7 +34,7 @@ function renderTissues(){
    const list=state.measurements[key]??=[];
    const row=list.find(r=>r.name===name);
    if(row)row.value=value;else list.push({name,value});
-   save();tissueCaption();refreshSummary();
+   save();tissueCaption();refreshSummary();drawRegions();
  };
  for(const name of labels){
    const label=document.createElement('label'),input=document.createElement('input');
@@ -77,6 +77,9 @@ function stage(){return state.step||1}
 function go(n){state.step=n;save();renderStage();window.scrollTo(0,0)}
 function renderStage(){
  const n=stage();
+ const holder=n===2?$('measurementMap'):$('mapHome');
+ if($('map').parentElement!==holder)holder.append($('map'));
+ $('measurementMap').hidden=n!==2;
  $('stepTitle').textContent=n+' / 5　'+stageNames[n-1];$('meter').value=n;
  $('regionPage').hidden=n!==1;$('inputPage').hidden=n<2||n>4;
  $('tissuePanel').hidden=n!==2;$('tissuePanel').open=n===2;
