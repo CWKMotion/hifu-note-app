@@ -1,8 +1,8 @@
 // Install one complete release before handing it to an existing installation.
-const release = 'clay-12';
+const release = 'rigid-13';
 const cacheName = 'hifu-offline-' + release;
 const scope = self.registration.scope;
-const resources = ['index.html', 'head.js', 'app.webmanifest', 'icon.png', 'female-clay.jpg', 'shots.xlsx'];
+const resources = ['index.html', 'head.js', 'female-surface.js', 'app.webmanifest', 'icon.png', 'female-clay.jpg', 'shots.xlsx'];
 const addresses = resources.map(path => new URL(path, scope).href);
 
 self.addEventListener('install', event => {
