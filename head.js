@@ -92,7 +92,7 @@ portrait.onload=()=>{
  const ctx=c.getContext('2d');ctx.drawImage(portrait,0,0);
  texture=ctx.getImageData(0,0,c.width,c.height).data;paintHead();drawRegions();
 };
-portrait.src='female-clay.jpg';
+portrait.src='female-clay.jpg?build=clay-12';
 function paintTriangle(frame,depth,screen,uv){
  const [a,b,c]=screen,[p,q,r]=uv;
  const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1],det=ux*vy-uy*vx;

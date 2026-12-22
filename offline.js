@@ -1,13 +1,51 @@
-const cacheName = 'hifu-offline-v11';
-const assets = ['index.html', 'head.js', 'app.webmanifest', 'icon.png', 'female-clay.jpg', 'shots.xlsx'].map(path => new URL(path, self.registration.scope).href);
+// Install one complete release before handing it to an existing installation.
+const release = 'clay-12';
+const cacheName = 'hifu-offline-' + release;
+const scope = self.registration.scope;
+const resources = ['index.html', 'head.js', 'app.webmanifest', 'icon.png', 'female-clay.jpg', 'shots.xlsx'];
+const addresses = resources.map(path => new URL(path, scope).href);
+
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets.map(url => new Request(url, {cache: "reload"})))).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await Promise.all(addresses.map(async address => {
+      const url = new URL(address);
+      url.searchParams.set('build', release);
+      const response = await fetch(url, {cache: 'no-store'});
+      if (!response.ok) throw new Error('Incomplete release');
+      await cache.put(address, response);
+    }));
+    await self.skipWaiting();
+  })());
 });
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    await self.clients.claim();
+    const pages = await self.clients.matchAll({type:'window'});
+    // Only refresh the explicitly opened update link, never interrupt another tab's drawing.
+    for (const page of pages) {
+      const url = new URL(page.url);
+      if (url.href.startsWith(scope) && url.searchParams.get('update') === release) {
+        url.searchParams.delete('update');
+        url.searchParams.set('build', release);
+        void page.navigate(url.href).catch(() => {});
+      }
+    }
+  })());
+});
+
 self.addEventListener('fetch', event => {
-  const address = event.request.mode === 'navigate' ? assets[0] : event.request.url;
-  if (event.request.method === 'GET' && assets.includes(address)) {
-    event.respondWith(caches.open(cacheName).then(async cache =>
-      (await cache.match(address)) || fetch(event.request)));
-  }
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  const path = url.origin + url.pathname;
+  const address = path === scope ? addresses[0] : path;
+  if (!addresses.includes(address)) return;
+  // An older page can still ask for its own script during handover.
+  const requestedBuild = url.searchParams.get('build');
+  if (requestedBuild && requestedBuild !== release) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(cacheName);
+    return await cache.match(address) || fetch(event.request);
+  })());
 });
