@@ -37,6 +37,29 @@ function svgNode(tag,attrs,parent){
   for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
   parent.append(el);return el;
 }
+// Register the frontal portrait to the existing surface landmarks. Texture coordinates
+// stay in model space so treatment outlines and features turn together.
+const portrait=new Image();
+const portraitBands=[[18,5,18],[24,48,230],[38,152,345],[58,277,415],[85,468,432],[95,552,425],[109,660,424],[128,792,440],[143,887,420],[168,1026,312],[181,1108,281],[198,1180,229],[210,1224,174],[216,1246,180],[234,1335,241],[266,1480,258]];
+function portraitUV(t,y){
+ let i=portraitBands.findIndex(r=>r[0]>=y);if(i<1)i=i<0?portraitBands.length-1:1;
+ const a=portraitBands[i-1],b=portraitBands[i],f=clamp((y-a[0])/(b[0]-a[0]),0,1);
+ const width=a[2]+f*(b[2]-a[2]),v=a[1]+f*(b[1]-a[1]);
+ return [(512+width*Math.sin(clamp(t,-88,88)*rad))*portrait.width/1024,v*portrait.height/1536];
+}
+function texturedTriangle(ctx,screen,uv){
+ const [[a,b],[c,d],[e,f]]=uv,[[x,y],[x1,y1],[x2,y2]]=screen;
+ const det=(c-a)*(f-b)-(e-a)*(d-b);if(Math.abs(det)<.001)return;
+ const A=((x1-x)*(f-b)-(x2-x)*(d-b))/det,B=((y1-y)*(f-b)-(y2-y)*(d-b))/det;
+ const C=((x2-x)*(c-a)-(x1-x)*(e-a))/det,D=((y2-y)*(c-a)-(y1-y)*(e-a))/det;
+ const cx=(x+x1+x2)/3,cy=(y+y1+y2)/3;
+ ctx.save();ctx.beginPath();screen.forEach(([sx,sy],i)=>{
+   const d=Math.hypot(sx-cx,sy-cy)||1,px=sx+.55*(sx-cx)/d,py=sy+.55*(sy-cy)/d;
+   if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);
+ });ctx.closePath();ctx.clip();
+ ctx.transform(A,B,C,D,x-A*a-C*b,y-B*a-D*b);ctx.drawImage(portrait,0,0);ctx.restore();
+}
+portrait.onload=()=>paintHead();portrait.src='female-face.jpg';
 function paintHead(){
   const c=document.getElementById('headCanvas'),ctx=c.getContext('2d');
   ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,300,278);
@@ -60,6 +83,15 @@ function paintHead(){
   faces.sort((a,b)=>a.z-b.z);
   pickFaces=faces;
   for(const f of faces){ctx.beginPath();f.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=ctx.strokeStyle=f.color;ctx.lineWidth=.65;ctx.fill();ctx.stroke()}
+  if(portrait.complete&&portrait.naturalWidth){
+    for(const {t,y,points:[a,b,c,d]} of faces){
+      if(Math.abs(t+3)>90)continue;
+      const uv=[portraitUV(t,y),portraitUV(t+6,y),portraitUV(t+6,y+4),portraitUV(t,y+4)];
+      texturedTriangle(ctx,[a,b,c],[uv[0],uv[1],uv[2]]);
+      texturedTriangle(ctx,[a,c,d],[uv[0],uv[2],uv[3]]);
+    }
+    return;
+  }
   function stroke(coords,color,width){ctx.beginPath();let start=true;for(const [t,y] of coords){if(Math.abs(t-yaw)>85){start=true;continue}const [x,sy]=project(t,y);if(start)ctx.moveTo(x,sy);else ctx.lineTo(x,sy);start=false}ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.stroke()}
   function fill(coords,color){
     if(coords.some(([t])=>Math.abs(t-yaw)>88))return;

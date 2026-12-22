@@ -2,14 +2,18 @@
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#17473f"><meta name="apple-mobile-web-app-capable" content="yes"><style>
 *{box-sizing:border-box}body{margin:0;background:#edf2ee;color:#203e38;font:16px/1.5 system-ui,sans-serif}main{max-width:940px;margin:auto;padding:18px}header,article{background:#fff;border:1px solid #cedbd2;border-radius:19px;padding:18px;margin-bottom:14px}header{background:#17473f;color:white;display:flex;justify-content:space-between;align-items:center}h1,h2,p{margin:0}h1{font-size:24px}h2{font-size:19px;margin-bottom:10px}small{color:#526b61}header small{color:#cbe7db}button,select,input,textarea{font:inherit;border:1px solid #afc4ba;border-radius:9px;padding:9px;background:white;color:inherit;min-height:44px;max-width:100%}button{cursor:pointer}.active,.primary{background:#186254;color:white}.row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:8px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}svg{width:100%;height:245px;background:#f5f8f3;border-radius:12px;display:block}.drawing{touch-action:none;cursor:crosshair}label{display:grid;gap:3px;font-size:14px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}input,select,textarea{width:100%}.full{width:100%;margin-top:10px}summary{cursor:pointer;padding:6px 0}textarea{min-height:200px}#notice{position:sticky;bottom:4px;background:#fff4cf;text-align:center;border-radius:9px}dialog{border:1px solid #abc;border-radius:14px;width:min(400px,95vw)}@media(max-width:660px){main{padding:10px}.grid{display:block}article{padding:14px}svg{height:215px}}
 [hidden]{display:none!important}.grid{display:block}main{max-width:580px}#progress{display:flex;align-items:center;gap:12px;margin:12px 2px}progress{flex:1;accent-color:#186254}#navigation{display:flex;gap:8px;margin:12px 0}#navigation button{flex:1}#map{max-height:48vh}
-</style><main><header><div><small>療程紀錄</small><h1>音波速記</h1></div><b id="total"></b></header><div id="progress"><b id="stepTitle" aria-live="polite"></b><progress id="meter" max="5"></progress></div><div class="grid"><article id="regionPage"><h2>施作範圍</h2><div class="row" id="sides"></div>
+#tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0}#tabs button{padding:6px;font-size:15px}#scopePicker{margin-bottom:12px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 4px;text-align:left;border-bottom:1px solid #dae3dd}#counts input{width:74px}
+</style><main><header><div><small>療程紀錄</small><h1>音波速記</h1></div><b id="total"></b></header><nav id="tabs" aria-label="紀錄功能"><button data-tab="1">圈選範圍</button><button data-tab="2">組織厚度</button><button data-tab="3">記發數</button><button data-tab="5">試算表</button></nav>
+<label id="scopePicker">目前記錄區域<select id="scope"></select></label><div class="grid"><article id="regionPage"><h2>施作範圍</h2><div class="row" id="sides"></div>
 <label>左右轉頭 <input id="angle" type="range" min="-75" max="75" value="0" aria-label="轉頭角度"></label><label>低頭 ← 上下角度 → 抬頭<input id="tilt" type="range" min="-30" max="40" value="0"></label><button type="button" id="front">回正面</button>
 <svg id="map" style="height:auto" viewBox="0 0 300 278" aria-label="可旋轉的頭部、下巴及喉結以上頸部"><foreignObject x="0" y="0" width="300" height="278" pointer-events="none"><canvas id="headCanvas" width="600" height="556" style="width:300px;height:278px"></canvas></foreignObject><g fill="#506b60" font-size="13"><text x="4" y="22">病人右側</text><text x="239" y="22">病人左側</text></g><g id="shapes"></g><polyline id="preview" fill="#dc962944" stroke="#a56712" stroke-width="3" pointer-events="none"/></svg>
 <div id="mapHome"></div><div class="row" id="areas"></div><div class="row" id="actions"></div><div id="drawbar" hidden><label>區名<input id="areaName"></label><div class="row"><button id="accept">確認範圍</button><button id="cancel">取消</button></div></div></article>
-<div><article id="inputPage"><div id="compare"></div><h2 id="current"></h2><div id="measurementMap"></div><details id="tissuePanel"><summary id="tissueTitle">超音波組織厚度（mm）</summary><div class="fields" id="tissueFields"></div><button type="button" id="addLayer">＋ 自訂組織層</button></details><form id="entry" novalidate><div class="fields"><label>施打深度（mm）<input id="depth" type="number" min="0.000001" step="any" required></label><label>模式<select id="mode"><option>線性</option><option>點狀</option></select></label><label>能量<input id="energy" type="number" min="0" step="any" required></label><label>機器能量單位<input id="unit" maxlength="16" required></label><label>本組實打發數<input id="shots" type="number" min="1" step="1" required></label></div><button id="submitGroup" class="primary full">存這一組</button></form></article><article id="recordPage"><h2>本側明細</h2><div id="records"></div></article></div></div><article id="summaryPage"><details id="report"><summary>療程摘要</summary><textarea id="summaryText" readonly></textarea><button id="copy">複製摘要</button></details></article><nav id="navigation"><button id="back">上一步</button><button class="primary" id="next"></button></nav><div id="again" class="row"><button id="same">同區再記一組</button><button id="change">換區／換邊</button></div><button id="reset">開始新的一次</button><p id="offlineState" role="status"></p><div id="notice" role="status"></div>
+<div><article id="inputPage"><div id="compare"></div><h2 id="current"></h2><div id="measurementMap"></div><details id="tissuePanel"><summary id="tissueTitle">超音波組織厚度（mm）</summary><div class="fields" id="tissueFields"></div><button type="button" id="addLayer">＋ 自訂組織層</button></details><form id="entry" novalidate><div class="fields"><label>施打深度（mm）<input id="depth" type="number" min="0.000001" step="any" required></label><label>模式<select id="mode"><option>線性</option><option>點狀</option></select></label><label>能量<input id="energy" type="number" min="0" step="any" required></label><label>機器能量單位<input id="unit" maxlength="16" required></label><label>本組實打發數<input id="shots" type="number" min="1" step="1" required></label></div><button id="submitGroup" class="primary full">存這一組</button></form></article><article id="recordPage"><h2>本側明細</h2><div id="records"></div></article></div></div><article id="summaryPage"><h2>發數試算表</h2><label>本次臉型<select id="faceType"><option value="">未選擇</option><option>肉肉臉</option><option>頰凹臉</option><option>一般臉</option></select></label><div id="counts"></div>
+<details><summary>研究發數參考</summary><p>Ultherapy PRIME 亞洲病例系列（30 人）單次平均 792.3 條治療線，標準差 61.1；研究設定至少 650 條，評估下顎線與頸部鬆弛。此數字為整次治療的觀察值。 <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12637326/" target="_blank" rel="noopener">研究全文</a></p><p>另一項亞洲研究（25 人）使用固定 800 條治療線施作臉與頸。兩篇研究均未建立三種臉型的分區建議發數；不同機型與模式的計數不可直接換算。 <a href="https://pubmed.ncbi.nlm.nih.gov/28945618/" target="_blank" rel="noopener">研究摘要</a></p></details><details><summary>逐筆資料</summary><div id="sheetRows"></div></details>
+<div class="row"><button id="exportRows">匯出逐筆 CSV</button><a href="shots.xlsx" download>下載 Excel 空白範本</a></div><details id="report"><summary>療程摘要</summary><textarea id="summaryText" readonly></textarea><button id="copy">複製摘要</button></details></article><button id="reset">開始新的一次</button><p id="offlineState" role="status"></p><div id="notice" role="status"></div>
 <dialog id="editor"><form id="editForm"><h2>修正紀錄</h2><div id="editFields"></div><div class="row"><button class="primary">儲存修正</button><button type="button" id="closeEdit">取消</button></div></form></dialog></main><script src="head.js"></script><script>
 const $=id=>document.getElementById(id),key='hifu-session-v1',other=s=>s==='左'?'右':'左',uid=()=>crypto.randomUUID?.()||String(Date.now())+Math.random(),blank=()=>({side:'左',selected:{左:'',右:''},areas:[],logs:[],unit:'',draft:{depth:'',energy:'',mode:'線性',shots:''}});
-let state=blank(),drawing=null,points=[],pointer=null,editing=null;
+let state=blank(),drawing=null,points=[],pointer=null,editing=null,drawSide=null;
 try{state=JSON.parse(localStorage.getItem(key))||state}catch{ $('notice').textContent='無法讀取暫存，請在離開前複製摘要。'}
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{$('notice').textContent='此瀏覽器無法暫存，請在離開前複製摘要。'}}
 function button(parent,title,fn,active=false){let b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=fn;if(active)b.className='active';parent.append(b);return b}
@@ -52,9 +56,9 @@ function renderTissues(){
  };
 }
 function groupText(s){let rows=logs(s);return ['病人'+s+'側　'+sum(rows)+' 發',...['',...state.areas.filter(a=>a.side===s).map(a=>a.id)].flatMap(id=>{let group=rows.filter(r=>r.area===id);const layers=measured(s,id);return !group.length&&!id&&!layers.length?[]:[nameOf(id)+'　'+sum(group)+' 發',...(layers.length?['超音波組織厚度：'+layers.map(r=>r.name+' '+r.value+' mm').join('、')]:[]),...group.map(line)]})].join('\n')}
-function endDraw(){drawing=null;points=[];pointer=null;$('preview').setAttribute('points','')}
+function endDraw(){drawSide=null;drawing=null;points=[];pointer=null;$('preview').setAttribute('points','')}
 function choose(s,id){endDraw();state.side=s;state.selected[s]=id;state.draft.shots='';save();render()}
-function draw(kind){$('notice').textContent='請在已選的病人側別圈選，可圈下巴與喉結以上頸部。';drawing=kind;points=[];$('areaName').value=kind==='new'?'區塊 '+(state.areas.filter(a=>a.side===state.side).length+1):nameOf(state.selected[state.side]);render()}
+function draw(kind){drawSide=state.side;$('notice').textContent=kind==='new'?'直接在任一側描出範圍，落筆處決定病人側別。':'請重畫病人'+state.side+'側的範圍。';drawing=kind;points=[];$('areaName').value=kind==='new'?'區塊 '+(state.areas.filter(a=>a.side===state.side).length+1):nameOf(state.selected[state.side]);render()}
 function render(){
  const s=state.side,id=state.selected[s],opp=other(s),area=state.areas.find(a=>a.id===id);
  for(const k of ['sides','areas','actions','shapes','records','compare'])$(k).replaceChildren();
@@ -72,40 +76,63 @@ function render(){
  const prev=logs(opp);if(prev.length){let last=prev.at(-1),d=document.createElement('details'),h=document.createElement('summary');h.textContent=opp+'側最近｜'+nameOf(last.area)+' · '+line(last);d.append(h);for(const r of prev.slice().reverse())button(d,'帶入 '+nameOf(r.area)+'｜'+line(r),()=>{Object.assign(state.draft,{depth:r.depth,energy:r.energy,mode:r.mode,shots:''});save();render();$('shots').focus()});$('compare').append(d)}
  renderTissues();refreshSummary();renderStage();
 }
-const stageNames=['選擇施作範圍','量測組織厚度','輸入施打設定','輸入實打發數','核對紀錄'];
-function stage(){return state.step||1}
-function go(n){state.step=n;save();renderStage();window.scrollTo(0,0)}
+function stage(){return state.step===4?3:(state.step||1)}
+function go(n){if(drawing){if(!confirm('離開並放棄尚未確認的圈選？'))return;endDraw()}state.step=n;save();render();window.scrollTo(0,0)}
 function renderStage(){
- const n=stage();
- const holder=n===2?$('measurementMap'):$('mapHome');
+ const n=stage(),holder=n===2?$('measurementMap'):$('mapHome');
  if($('map').parentElement!==holder)holder.append($('map'));
- $('measurementMap').hidden=n!==2;
- $('stepTitle').textContent=n+' / 5　'+stageNames[n-1];$('meter').value=n;
- $('regionPage').hidden=n!==1;$('inputPage').hidden=n<2||n>4;
- $('tissuePanel').hidden=n!==2;$('tissuePanel').open=n===2;
- $('entry').hidden=n<3;$('submitGroup').hidden=n!==4;
- for(const k of ['depth','energy','mode','unit','shots'])$(k).parentElement.hidden=(k==='shots'?n!==4:n!==3);
- $('recordPage').hidden=$('summaryPage').hidden=$('again').hidden=$('reset').hidden=n!==5;
- $('report').open=n===5;$('back').hidden=n===1||n===5;$('next').hidden=n>=4;
- $('next').disabled=!!drawing;$('next').textContent=['下一步：組織厚度','繼續填施打設定','下一步：實打發數'][n-1]||'';
- $('navigation').hidden=n===5;
- if(n===4)$('current').textContent=state.side+'側／'+nameOf(state.selected[state.side])+'｜'+$('depth').value+' mm · '+$('mode').value+' · '+$('energy').value+' '+$('unit').value;
-}
-function advance(){
- if(stage()===2 && !Array.from($('tissueFields').querySelectorAll('input')).every(el=>el.reportValidity()))return;
- if(stage()===3){
-   for(const k of ['depth','energy','unit'])if(!$(k).reportValidity())return;
-   if(!$('unit').value.trim())return $('unit').focus();
+ $('measurementMap').hidden=n!==2;$('regionPage').hidden=n!==1;$('inputPage').hidden=n!==2&&n!==3;
+ $('tissuePanel').hidden=n!==2;$('tissuePanel').open=n===2;$('entry').hidden=n!==3;
+ $('recordPage').hidden=$('summaryPage').hidden=$('reset').hidden=n!==5;
+ for(const b of $('tabs').children){b.classList.toggle('active',Number(b.dataset.tab)===n);b.onclick=()=>go(Number(b.dataset.tab))}
+ $('scopePicker').hidden=n===1;$('scope').replaceChildren();
+ for(const side of ['左','右'])for(const id of ['',...state.areas.filter(a=>a.side===side).map(a=>a.id)]){
+   const o=new Option(side+'側／'+nameOf(id),JSON.stringify([side,id]));o.selected=side===state.side&&id===state.selected[side];$('scope').add(o)
  }
- go(stage()+1);
+ $('scope').onchange=()=>choose(...JSON.parse($('scope').value));
+ if(n===5)renderSheet();
 }
-$('back').onclick=()=>{go(stage()-1);render()};
-$('next').onclick=advance;$('same').onclick=()=>{go(3);render()};$('change').onclick=()=>go(1);
+function summaryTable(parent,headers){
+ parent.replaceChildren();parent.className='scroll';const table=document.createElement('table');parent.append(table);
+ const head=table.createTHead().insertRow();for(const title of headers){const th=document.createElement('th');th.textContent=title;head.append(th)}
+ return table.createTBody();
+}
+const rowHeaders=['臉型','側別','區塊','施打深度 mm','模式','能量','單位','實打發數'];
+function rawRows(){return state.logs.map(r=>[state.faceType||'',r.side,nameOf(r.area),r.depth,r.mode,r.energy,state.unit,r.shots])}
+function renderSheet(){
+ $('faceType').value=state.faceType||'';$('faceType').onchange=e=>{state.faceType=e.target.value;save();renderSheet()};
+ const body=summaryTable($('counts'),['區域','預計發數','實打','剩餘']);
+ for(const side of ['左','右'])for(const id of ['',...state.areas.filter(a=>a.side===side).map(a=>a.id)]){
+   const key=measurementKey(side,id),actual=sum(logs(side).filter(r=>r.area===id));
+   const row=body.insertRow();row.insertCell().textContent=side+'／'+nameOf(id);const input=document.createElement('input');
+   input.type='number';input.min='0';input.step='1';input.placeholder='選填';input.ariaLabel=side+'側'+nameOf(id)+'預計發數';input.value=state.targets?.[key]??'';
+   row.insertCell().append(input);row.insertCell().textContent=actual;const rem=row.insertCell();
+   const update=()=>{const v=input.value;rem.textContent=v===''?'—':Math.max(0,Number(v)-actual)};
+   input.oninput=()=>{if(!input.reportValidity())return;state.targets??={};state.targets[key]=input.value;save();update()};update();
+ }
+ const detail=summaryTable($('sheetRows'),rowHeaders);for(const values of rawRows()){const row=detail.insertRow();for(const v of values)row.insertCell().textContent=v}
+}
+$('exportRows').onclick=()=>{
+ const csv=[rowHeaders,...rawRows()].map(row=>row.map(value=>{
+   let s=String(value);if(/^[\s]*[=+@-]/.test(s))s="'"+s;
+   return '"'+s.replaceAll('"','""')+'"';
+ }).join(',')).join('\r\n');
+ const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='音波逐筆紀錄.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
+};
 function trace(e){
  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('map').getScreenCTM().inverse());
  const hit=hitSurface(p.x,p.y);
  const midlineAllowance=hit && hit[1]>=180?28:2;
- if(hit && (state.side==='左'?hit[2]>=-midlineAllowance:hit[2]<=midlineAllowance))points.push(hit);
+ if(hit && drawing==='new'){
+   if(!points.length){
+     drawSide=Math.abs(hit[2])<=midlineAllowance?state.side:(hit[2]>0?'左':'右');
+     const oldDefault='區塊 '+(state.areas.filter(a=>a.side===state.side).length+1);
+     if($('areaName').value===oldDefault)$('areaName').value='區塊 '+(state.areas.filter(a=>a.side===drawSide).length+1);
+     $('notice').textContent='正在圈選病人'+drawSide+'側，放手後按「確認範圍」。';
+   }
+   points.push(hit);
+ }else if(hit && (state.side==='左'?hit[2]>=-midlineAllowance:hit[2]<=midlineAllowance))points.push(hit);
  showTrace();
 }
 function showTrace(){$('preview').setAttribute('points',points.map(p=>project(...surfacePoint(p)).slice(0,2)).join(' '))}
@@ -117,9 +144,9 @@ $('map').onpointermove=e=>{if(pointer===e.pointerId)trace(e)};
 $('map').onpointerup=e=>{if(pointer===e.pointerId){trace(e);pointer=null;if(points.length)points.push(points[0]);showTrace()}};
 $('map').onpointercancel=()=>{pointer=null;points=[];$('preview').setAttribute('points','')};
 $('cancel').onclick=()=>{endDraw();render()};
-$('accept').onclick=()=>{let s=state.side,a=state.areas.find(a=>a.id===state.selected[s]),name=$('areaName').value.trim();if(!name)return $('areaName').focus();if(points.length||drawing==='new'){let area=Math.abs(points.reduce((n,[x,y],i)=>{let [u,v]=points[(i+1)%points.length];return n+x*v-y*u},0))/2;if(area<4)return alert('請在所選側別畫出一個範圍。')}if(drawing==='new'){a={id:uid(),side:s};state.areas.push(a)}a.name=name;if(points.length)a.points=points;choose(s,a.id)};
+$('accept').onclick=()=>{let s=drawSide||state.side,a=state.areas.find(a=>a.id===state.selected[s]),name=$('areaName').value.trim();if(!name)return $('areaName').focus();if(points.length||drawing==='new'){let area=Math.abs(points.reduce((n,[x,y],i)=>{let [u,v]=points[(i+1)%points.length];return n+x*v-y*u},0))/2;if(area<4)return alert('請在所選側別畫出一個範圍。')}if(drawing==='new'){a={id:uid(),side:s};state.areas.push(a)}a.name=name;if(points.length)a.points=points;$('notice').textContent='已儲存病人'+s+'側／'+name;choose(s,a.id)};
 $('entry').oninput=()=>{for(const k of Object.keys(state.draft))state.draft[k]=$(k).value;state.unit=$('unit').value;save()};
-$('entry').onsubmit=e=>{e.preventDefault();if(stage()===3)return advance();if(stage()!==4||!$('shots').reportValidity())return;if(drawing)return alert('請先確認或取消圈選。');if(!$('unit').value.trim())return $('unit').focus();state.unit=$('unit').value.trim();let r={id:uid(),side:state.side,area:state.selected[state.side],mode:$('mode').value,depth:$('depth').value,energy:$('energy').value,shots:Number($('shots').value)};state.logs.push(r);state.draft={depth:r.depth,energy:r.energy,mode:r.mode,shots:''};go(5);render()};
+$('entry').onsubmit=e=>{e.preventDefault();if(stage()!==3||!$('entry').reportValidity())return;if(drawing)return alert('請先確認或取消圈選。');if(!$('unit').value.trim())return $('unit').focus();state.unit=$('unit').value.trim();let r={id:uid(),side:state.side,area:state.selected[state.side],mode:$('mode').value,depth:$('depth').value,energy:$('energy').value,shots:Number($('shots').value)};state.logs.push(r);state.draft={depth:r.depth,energy:r.energy,mode:r.mode,shots:''};save();render();$('notice').textContent='已存入'+r.side+'側／'+nameOf(r.area)+'，共 '+r.shots+' 發。'};
 function edit(r){editing=r.id;let box=$('editFields');box.replaceChildren();for(let k of ['depth','mode','energy','shots']){let label=$(k).parentNode.cloneNode(true),el=label.lastElementChild;label.hidden=false;el.id='edit-'+k;el.value=r[k];box.append(label)}let label=document.createElement('label');label.textContent='所屬區塊';let sel=document.createElement('select');sel.id='edit-area';for(let id of ['',...state.areas.filter(a=>a.side===r.side).map(a=>a.id)])sel.add(new Option(nameOf(id),id));sel.value=r.area;label.append(sel);box.append(label);$('editor').showModal()}
 $('editForm').onsubmit=e=>{e.preventDefault();let r=state.logs.find(r=>r.id===editing);for(let k of ['depth','mode','energy','area'])r[k]=$('edit-'+k).value;r.shots=Number($('edit-shots').value);$('editor').close();save();render()};
 $('closeEdit').onclick=()=>$('editor').close();
